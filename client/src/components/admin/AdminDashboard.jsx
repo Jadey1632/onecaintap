@@ -119,10 +119,6 @@ export function AdminDashboard({ user, onLogout, onSwitchToResident }) {
             <span className="text-[10px] text-emerald-300 block">Issued</span>
             <span className="text-xl font-black text-emerald-400">{stats?.approvedCount ?? 0}</span>
           </div>
-          <div className="p-3 rounded-xl bg-slate-900 border border-amber-500/40">
-            <span className="text-[10px] text-amber-300 block">Revenue</span>
-            <span className="text-xl font-black text-cainta-gold">₱{Number(stats?.totalRevenue ?? 0).toFixed(0)}</span>
-          </div>
         </div>
 
         {/* Requests Queue */}
