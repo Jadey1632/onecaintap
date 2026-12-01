@@ -26,11 +26,11 @@ A modern, mobile-first Progressive Web App (PWA) for managing barangay service r
 
 ```bash
 # Navigate to project directory
-cd C:\Users\mamar\Downloads\onecainta
+cd C:\Users\......\Downloads\onecainta
 
 # Open index.html directly in your browser
 # Or use a local server (recommended for Service Worker)
-npx serve .
+npx serve .aa
 ```
 
 ### Using live-server
@@ -49,8 +49,8 @@ Then open `http://127.0.0.1:5500`
 - **Password**: admin123
 
 ### Demo Resident Access
-- **Email**: juan@email.com
-- **Password**: password123
+- **Email**: juanluna@gmail.com
+- **Password**: Juan@123
 
 ## Screens
 
