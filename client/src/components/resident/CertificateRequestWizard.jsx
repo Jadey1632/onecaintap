@@ -1,8 +1,8 @@
-import React, { useState, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   ShieldCheck, Home, HeartHandshake, FileCheck, CreditCard, Briefcase, GraduationCap,
   Upload, Calendar, MapPin, CheckCircle2, ChevronRight, ChevronLeft,
-  X, AlertCircle, Loader2, FileText, User, Users
+  X, AlertCircle, Loader2, FileText, User, Users, LogOut
 } from 'lucide-react';
 import { api } from '../../api.js';
 
@@ -163,16 +163,30 @@ function DocumentUploader({
 export function CertificateRequestWizard({
   user,
   catalog = [],
+  initialCertId = null,
   existingRequests = [],
   onClose,
   onSuccess,
+  onLogout,
 }) {
   const [step, setStep] = useState(1);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [submittedRequest, setSubmittedRequest] = useState(null);
 
   // Step 1: Certificate, Self vs. Someone Else, & Purpose
-  const [selectedCertId, setSelectedCertId] = useState(catalog[0]?.id ?? '');
+  const [selectedCertId, setSelectedCertId] = useState(
+    initialCertId || catalog[0]?.id || ''
+  );
+
+  useEffect(() => {
+    if (initialCertId) {
+      setSelectedCertId(initialCertId);
+    } else if (!selectedCertId && catalog[0]?.id) {
+      setSelectedCertId(catalog[0].id);
+    }
+  }, [initialCertId, catalog]);
+
   const [requestFor, setRequestFor] = useState('self'); // 'self' | 'other'
   const [recipientName, setRecipientName] = useState('');
   const [recipientRelationship, setRecipientRelationship] = useState(RELATIONSHIPS[0]);
@@ -183,15 +197,12 @@ export function CertificateRequestWizard({
   const [customPurpose, setCustomPurpose] = useState('');
 
   // Step 2: Documents
-  // 1) Applicant / Representative Valid ID
   const [applicantId, setApplicantId] = useState({
     url: null, preview: null, name: '', uploading: false, error: '',
   });
-  // 2) Recipient Valid ID (when requestFor === 'other')
   const [recipientIdDoc, setRecipientIdDoc] = useState({
     url: null, preview: null, name: '', uploading: false, error: '',
   });
-  // 3) Authorization Letter (when requestFor === 'other')
   const [authLetterDoc, setAuthLetterDoc] = useState({
     url: null, preview: null, name: '', uploading: false, error: '',
   });
@@ -370,7 +381,8 @@ export function CertificateRequestWizard({
 
       const data = await api.createRequest(payload);
       if (data.success) {
-        onSuccess(data.request);
+        setSubmittedRequest(data.request);
+        onSuccess?.(data.request);
       } else {
         setError(data.message ?? 'Failed to submit request. Please try again.');
       }
@@ -380,6 +392,102 @@ export function CertificateRequestWizard({
       setLoading(false);
     }
   };
+
+  // ── End-of-Transaction Confirmation Screen ───────────────────────────────
+  if (submittedRequest) {
+    return (
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Transaction Complete"
+        className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-3 sm:p-5 overflow-y-auto"
+      >
+        <div className="w-full max-w-md bg-slate-900 rounded-2xl shadow-2xl border border-slate-700 overflow-hidden text-slate-100">
+          <div className="bg-cainta-blue px-5 py-4 text-white border-b border-white/10">
+            <span className="text-[10px] uppercase font-bold tracking-wider text-cainta-gold">
+              Transaction Complete &bull; ONEcainTAP
+            </span>
+            <h2 className="text-base sm:text-lg font-bold leading-tight mt-0.5">
+              Certificate Request Submitted
+            </h2>
+          </div>
+
+          <div className="p-5 space-y-4">
+            <div className="flex flex-col items-center text-center pt-1">
+              <div className="w-14 h-14 rounded-full bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400 mb-3">
+                <CheckCircle2 size={30} aria-hidden="true" />
+              </div>
+              <p className="text-sm font-extrabold text-white">
+                Your request has been logged!
+              </p>
+              <p className="text-xs text-slate-300 mt-1">
+                Reference No:{' '}
+                <span className="font-mono font-bold text-cainta-gold">
+                  {submittedRequest.id}
+                </span>
+              </p>
+            </div>
+
+            <div className="bg-slate-800/80 p-3.5 rounded-xl border border-slate-700 space-y-2 text-xs">
+              <div className="flex justify-between text-slate-300">
+                <span>Certificate:</span>
+                <span className="font-semibold text-white text-right max-w-[60%]">
+                  {submittedRequest.certificate_name || activeCert?.name}
+                </span>
+              </div>
+              <div className="flex justify-between text-slate-300">
+                <span>Applicant:</span>
+                <span className="font-semibold text-white text-right max-w-[60%]">
+                  {requestFor === 'other' ? `On Behalf of ${recipientName}` : 'Self (Personal)'}
+                </span>
+              </div>
+              <div className="flex justify-between text-slate-300">
+                <span>Purpose:</span>
+                <span className="font-semibold text-white text-right max-w-[60%] truncate">
+                  {resolvedPurpose}
+                </span>
+              </div>
+              <div className="flex justify-between text-slate-300">
+                <span>Release Method:</span>
+                <span className="font-semibold text-white">
+                  {deliveryMethod === 'pickup' ? 'Barangay Hall Pick-up' : 'Door-to-Door Courier'}
+                </span>
+              </div>
+            </div>
+
+            <p className="text-[11px] text-slate-400 text-center leading-relaxed">
+              What would you like to do next? Return to the main dashboard to track your request, or end your session if you are finished.
+            </p>
+
+            <div className="space-y-2.5 pt-1">
+              <button
+                type="button"
+                onClick={onClose}
+                className="w-full py-3 px-4 rounded-xl bg-cainta-gold hover:bg-cainta-gold-hover text-slate-900 font-extrabold text-xs tracking-wide shadow-md transition-all active:scale-[0.98] flex items-center justify-center gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-cainta-gold"
+              >
+                <Home size={16} aria-hidden="true" />
+                <span>Back to Menu (Dashboard)</span>
+              </button>
+
+              {onLogout && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose?.();
+                    onLogout();
+                  }}
+                  className="w-full py-2.5 px-4 rounded-xl bg-red-500/15 hover:bg-red-500/25 text-red-300 border border-red-500/40 font-bold text-xs tracking-wide transition-all active:scale-[0.98] flex items-center justify-center gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-400"
+                >
+                  <LogOut size={15} aria-hidden="true" />
+                  <span>End Transaction (Log Out)</span>
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   const STEP_LABELS = [
     'Certificate, Applicant & Purpose',

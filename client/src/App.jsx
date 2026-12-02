@@ -33,21 +33,15 @@ export function App() {
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
+  // Clear any saved session on initial load/reopen so users must sign in fresh
   useEffect(() => {
-    const savedUser = localStorage.getItem('onecaintap_user');
-    const savedToken = localStorage.getItem('onecaintap_token');
-    if (savedUser && savedToken) {
-      try {
-        setCurrentUser(JSON.parse(savedUser));
-        setToken(savedToken);
-      } catch (e) {}
-    }
+    localStorage.removeItem('onecaintap_user');
+    localStorage.removeItem('onecaintap_token');
   }, []);
 
   const handleLoginSuccess = (user, authToken) => {
     setCurrentUser(user);
     setToken(authToken);
-    localStorage.setItem('onecaintap_user', JSON.stringify(user));
     localStorage.setItem('onecaintap_token', authToken);
   };
 

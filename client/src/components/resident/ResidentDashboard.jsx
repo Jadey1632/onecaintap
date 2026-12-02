@@ -93,7 +93,6 @@ function StatusBadge({ status }) {
 function NotificationPanel({ notifications, onClose, onMarkRead }) {
   const panelRef = useRef(null);
 
-  // Close on outside click
   useEffect(() => {
     const handler = (e) => {
       if (panelRef.current && !panelRef.current.contains(e.target)) {
@@ -104,7 +103,6 @@ function NotificationPanel({ notifications, onClose, onMarkRead }) {
     return () => document.removeEventListener('mousedown', handler);
   }, [onClose]);
 
-  // Close on Escape
   useEffect(() => {
     const handler = (e) => { if (e.key === 'Escape') onClose(); };
     document.addEventListener('keydown', handler);
@@ -173,7 +171,6 @@ function NotificationPanel({ notifications, onClose, onMarkRead }) {
 
 // ── Tracking modal ───────────────────────────────────────────────────────────
 function TrackingModal({ req, onClose }) {
-  // Close on Escape
   useEffect(() => {
     const handler = (e) => { if (e.key === 'Escape') onClose(); };
     document.addEventListener('keydown', handler);
@@ -261,6 +258,7 @@ export function ResidentDashboard({ user, onLogout, onSwitchToAdmin }) {
   const [fetchError, setFetchError] = useState('');
 
   const [showWizard, setShowWizard] = useState(false);
+  const [selectedWizardCertId, setSelectedWizardCertId] = useState(null);
   const [viewingCertificate, setViewingCertificate] = useState(null);
   const [trackingRequest, setTrackingRequest] = useState(null);
   const [showNotifications, setShowNotifications] = useState(false);
@@ -302,8 +300,17 @@ export function ResidentDashboard({ user, onLogout, onSwitchToAdmin }) {
     }
   };
 
-  const handleRequestSuccess = () => {
+  const openWizardWithCert = (certId = null) => {
+    setSelectedWizardCertId(certId);
+    setShowWizard(true);
+  };
+
+  const closeWizard = () => {
     setShowWizard(false);
+    setSelectedWizardCertId(null);
+  };
+
+  const handleRequestSuccess = () => {
     fetchData();
   };
 
@@ -401,7 +408,7 @@ export function ResidentDashboard({ user, onLogout, onSwitchToAdmin }) {
 
             <div className="mt-4 flex items-center gap-2">
               <button
-                onClick={() => setShowWizard(true)}
+                onClick={() => openWizardWithCert(null)}
                 disabled={loading && catalog.length === 0}
                 className="px-4 py-2 rounded-full bg-cainta-gold hover:bg-cainta-gold-hover text-slate-900 font-extrabold text-xs flex items-center gap-1.5 shadow-lg active:scale-95 transition-all disabled:opacity-60 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-cainta-gold"
               >
@@ -474,7 +481,7 @@ export function ResidentDashboard({ user, onLogout, onSwitchToAdmin }) {
                         {Number(cert.fee) === 0 ? 'FREE' : `₱${Number(cert.fee).toFixed(0)}`}
                       </span>
                       <button
-                        onClick={() => setShowWizard(true)}
+                        onClick={() => openWizardWithCert(cert.id)}
                         className="px-2.5 py-1 rounded-lg bg-cainta-gold hover:bg-cainta-gold-hover text-slate-950 font-bold text-[11px] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-cainta-gold"
                         aria-label={`Apply for ${cert.name}`}
                       >
@@ -514,7 +521,7 @@ export function ResidentDashboard({ user, onLogout, onSwitchToAdmin }) {
                 </p>
               </div>
               <button
-                onClick={() => setShowWizard(true)}
+                onClick={() => openWizardWithCert(null)}
                 disabled={catalog.length === 0}
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-cainta-gold hover:bg-cainta-gold-hover text-slate-900 font-bold text-xs disabled:opacity-50 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-cainta-gold"
               >
@@ -587,9 +594,11 @@ export function ResidentDashboard({ user, onLogout, onSwitchToAdmin }) {
         <CertificateRequestWizard
           user={user}
           catalog={catalog}
+          initialCertId={selectedWizardCertId}
           existingRequests={requests}
-          onClose={() => setShowWizard(false)}
+          onClose={closeWizard}
           onSuccess={handleRequestSuccess}
+          onLogout={onLogout}
         />
       )}
 

@@ -25,6 +25,9 @@ const FIELD_RULES = {
     minLength: 10,
     maxLength: 200,
   },
+  barangay: {
+    required: true,
+  },
   contact_number: {
     required: true,
     pattern: /^[0-9+\s\-()]{7,20}$/,
@@ -48,7 +51,7 @@ const FIELD_RULES = {
 function validateField(name, value) {
   const rules = FIELD_RULES[name];
   if (!rules) return '';
-  const v = value.trim();
+  const v = String(value ?? '').trim();
   if (rules.required && !v) return 'This field is required.';
   if (rules.minLength && v.length < rules.minLength)
     return `Must be at least ${rules.minLength} characters.`;
@@ -96,9 +99,8 @@ export function SignUpScreen({ onNavigate, onRegisterSuccess }) {
 
   const handleRegister = async (e) => {
     e.preventDefault();
-    // Mark all touched on submit attempt
     setTouched(Object.fromEntries(Object.keys(FIELD_RULES).map(k => [k, true])));
-    if (!allValid) return;
+    if (!allValid || loading) return;
 
     setServerError('');
     setSuccess('');
@@ -110,7 +112,7 @@ export function SignUpScreen({ onNavigate, onRegisterSuccess }) {
         address: sanitize(formData.address),
         contact_number: sanitize(formData.contact_number),
         email: formData.email.toLowerCase().trim(),
-        password: formData.password,          // never sanitize passwords
+        password: formData.password,
         barangay: formData.barangay,
       };
 
@@ -120,7 +122,6 @@ export function SignUpScreen({ onNavigate, onRegisterSuccess }) {
         body: JSON.stringify(payload),
       });
 
-      // Handle non-2xx without crashing
       const data = await res.json().catch(() => ({ success: false, message: `Server error ${res.status}` }));
 
       if (data.success) {
@@ -151,7 +152,6 @@ export function SignUpScreen({ onNavigate, onRegisterSuccess }) {
 
       <div className="flex-1 px-5 pt-3 pb-8 flex flex-col items-center">
 
-        {/* Server-level error */}
         {serverError && (
           <div
             role="alert"
@@ -162,7 +162,6 @@ export function SignUpScreen({ onNavigate, onRegisterSuccess }) {
           </div>
         )}
 
-        {/* Success */}
         {success && (
           <div
             role="status"
@@ -184,6 +183,7 @@ export function SignUpScreen({ onNavigate, onRegisterSuccess }) {
           <Field
             id={`${uid}-name`}
             label="Full Name"
+            required
             error={fieldError('name')}
           >
             <input
@@ -206,6 +206,7 @@ export function SignUpScreen({ onNavigate, onRegisterSuccess }) {
           <Field
             id={`${uid}-address`}
             label="Home Address"
+            required
             error={fieldError('address')}
           >
             <input
@@ -230,10 +231,11 @@ export function SignUpScreen({ onNavigate, onRegisterSuccess }) {
               htmlFor={`${uid}-barangay`}
               className="block text-xs font-semibold text-slate-200 mb-1 pl-1"
             >
-              Barangay
+              Barangay <span aria-hidden="true" className="text-red-400">*</span>
             </label>
             <select
               id={`${uid}-barangay`}
+              required
               value={formData.barangay}
               onChange={e => handleChange('barangay', e.target.value)}
               className="w-full px-4 py-2.5 rounded-full bg-white text-slate-900 text-sm font-medium border border-slate-300 focus:outline-none focus:ring-2 focus:ring-cainta-gold shadow-sm"
@@ -248,6 +250,7 @@ export function SignUpScreen({ onNavigate, onRegisterSuccess }) {
           <Field
             id={`${uid}-contact`}
             label="Contact Number"
+            required
             error={fieldError('contact_number')}
           >
             <input
@@ -270,6 +273,7 @@ export function SignUpScreen({ onNavigate, onRegisterSuccess }) {
           <Field
             id={`${uid}-email`}
             label="Email Address"
+            required
             error={fieldError('email')}
           >
             <input
@@ -292,6 +296,7 @@ export function SignUpScreen({ onNavigate, onRegisterSuccess }) {
           <Field
             id={`${uid}-password`}
             label="Password"
+            required
             error={fieldError('password')}
             hint="Min. 8 characters with uppercase, lowercase, and a number."
           >
@@ -328,9 +333,9 @@ export function SignUpScreen({ onNavigate, onRegisterSuccess }) {
           <div className="pt-1">
             <button
               type="submit"
-              disabled={loading || !!success}
+              disabled={loading || !!success || !allValid}
               aria-busy={loading}
-              className="w-full py-3 px-4 rounded-full bg-cainta-gold hover:bg-cainta-gold-hover text-slate-900 font-extrabold text-base tracking-wide shadow-md transition-all duration-200 active:scale-[0.98] flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-cainta-gold"
+              className="w-full py-3 px-4 rounded-full bg-cainta-gold hover:bg-cainta-gold-hover text-slate-900 font-extrabold text-base tracking-wide shadow-md transition-all duration-200 active:scale-[0.98] flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-cainta-gold"
             >
               {loading ? (
                 <>
@@ -360,13 +365,13 @@ export function SignUpScreen({ onNavigate, onRegisterSuccess }) {
 }
 
 /** Reusable accessible field wrapper */
-function Field({ id, label, error, hint, children }) {
+function Field({ id, label, required = false, error, hint, children }) {
   const errId = `${id}-err`;
   const hintId = `${id}-hint`;
   return (
     <div>
       <label htmlFor={id} className="block text-xs font-semibold text-slate-200 mb-1 pl-1">
-        {label}
+        {label} {required && <span aria-hidden="true" className="text-red-400">*</span>}
       </label>
       {React.cloneElement(children, {
         'aria-describedby': [

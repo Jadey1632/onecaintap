@@ -9,8 +9,13 @@ export function SignInScreen({ onNavigate, onLoginSuccess }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
+  const isFormValid =
+    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) && password.length > 0;
+
   const handleLogin = async (e) => {
     e?.preventDefault();
+    if (!isFormValid || loading) return;
+
     setError('');
     setLoading(true);
 
@@ -18,7 +23,7 @@ export function SignInScreen({ onNavigate, onLoginSuccess }) {
       const res = await fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password })
+        body: JSON.stringify({ email: email.trim(), password })
       });
       const data = await res.json();
 
@@ -52,34 +57,39 @@ export function SignInScreen({ onNavigate, onLoginSuccess }) {
 
         <form onSubmit={handleLogin} className="w-full space-y-3.5 max-w-sm">
           <div>
-            <label className="block text-xs font-semibold text-slate-200 mb-1 pl-1">
-              Email
+            <label htmlFor="signin-email" className="block text-xs font-semibold text-slate-200 mb-1 pl-1">
+              Email <span aria-hidden="true" className="text-red-400">*</span>
             </label>
             <input
+              id="signin-email"
               type="email"
               required
+              autoComplete="email"
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={(e) => { setEmail(e.target.value); setError(''); }}
               placeholder="example@gmail.com"
               className="w-full px-4 py-3 rounded-full bg-white text-slate-900 placeholder:text-slate-400 text-sm font-medium border border-slate-300 focus:outline-none focus:ring-2 focus:ring-cainta-gold focus:border-transparent shadow-sm"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-200 mb-1 pl-1">
-              Password
+            <label htmlFor="signin-password" className="block text-xs font-semibold text-slate-200 mb-1 pl-1">
+              Password <span aria-hidden="true" className="text-red-400">*</span>
             </label>
             <div className="relative">
               <input
+                id="signin-password"
                 type={showPassword ? 'text' : 'password'}
                 required
+                autoComplete="current-password"
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                onChange={(e) => { setPassword(e.target.value); setError(''); }}
                 placeholder="••••••••••••"
                 className="w-full px-4 py-3 pr-11 rounded-full bg-white text-slate-900 placeholder:text-slate-400 text-sm font-medium border border-slate-300 focus:outline-none focus:ring-2 focus:ring-cainta-gold focus:border-transparent shadow-sm"
               />
               <button
                 type="button"
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
                 onClick={() => setShowPassword(!showPassword)}
                 className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-700 focus:outline-none"
               >
@@ -91,8 +101,8 @@ export function SignInScreen({ onNavigate, onLoginSuccess }) {
           <div className="pt-2">
             <button
               type="submit"
-              disabled={loading}
-              className="w-full py-3.5 px-4 rounded-full bg-cainta-gold hover:bg-cainta-gold-hover text-slate-900 font-extrabold text-base tracking-wide shadow-md transition-all duration-200 active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer disabled:opacity-75"
+              disabled={loading || !isFormValid}
+              className="w-full py-3.5 px-4 rounded-full bg-cainta-gold hover:bg-cainta-gold-hover text-slate-900 font-extrabold text-base tracking-wide shadow-md transition-all duration-200 active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {loading ? (
                 <>
