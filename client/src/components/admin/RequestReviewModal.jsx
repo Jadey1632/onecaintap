@@ -1,15 +1,57 @@
 import React, { useState } from 'react';
-import { 
-  ShieldCheck, CheckCircle2, XCircle, FileText, User, MapPin, Phone, 
+import {
+  ShieldCheck, CheckCircle2, XCircle, FileText, User, Users, MapPin, Phone,
   Eye, AlertTriangle, Loader2, X, Download
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { api } from '../../api.js';
 
+function ProofItem({ title, subtitle, url }) {
+  if (!url) return null;
+  const isPdf = /\.pdf$/i.test(url);
+
+  return (
+    <div className="flex items-center gap-4 bg-slate-900/90 p-3 rounded-lg border border-slate-700">
+      {isPdf ? (
+        <div
+          onClick={() => window.open(url, '_blank')}
+          className="w-24 h-16 rounded-lg border border-slate-600 bg-slate-800 flex flex-col items-center justify-center cursor-pointer hover:border-cainta-gold shrink-0"
+          title="Click to open PDF"
+        >
+          <FileText size={22} className="text-cainta-gold" />
+          <span className="text-[9px] font-bold text-slate-300 mt-0.5">PDF FILE</span>
+        </div>
+      ) : (
+        <img
+          src={url}
+          alt={title}
+          className="w-24 h-16 object-cover rounded-lg border border-slate-600 cursor-pointer hover:scale-105 transition-transform shrink-0"
+          onClick={() => window.open(url, '_blank')}
+          title="Click to view full image"
+        />
+      )}
+      <div className="text-xs space-y-1 min-w-0">
+        <p className="font-semibold text-emerald-400">{title}</p>
+        <p className="text-[11px] text-slate-400">{subtitle}</p>
+        <a
+          href={url}
+          target="_blank"
+          rel="noreferrer"
+          className="text-[11px] text-cainta-gold hover:underline inline-flex items-center gap-1"
+        >
+          <Eye size={12} /> Inspect Document
+        </a>
+      </div>
+    </div>
+  );
+}
+
 export function RequestReviewModal({ request, adminUser, onClose, onUpdated, onPreviewCertificate }) {
   const [remarks, setRemarks] = useState(request.admin_remarks || '');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+
+  const isThirdParty = request.request_for === 'other';
 
   const handleUpdateStatus = async (newStatus) => {
     if (newStatus === 'rejected' && !remarks.trim()) {
@@ -57,9 +99,18 @@ export function RequestReviewModal({ request, adminUser, onClose, onUpdated, onP
           <div className="flex items-center gap-2.5">
             <ShieldCheck className="text-cainta-gold" size={22} />
             <div>
-              <span className="text-[10px] uppercase font-bold tracking-wider text-cainta-gold">
-                Barangay Review Desk
-              </span>
+              <div className="flex items-center gap-2">
+                <span className="text-[10px] uppercase font-bold tracking-wider text-cainta-gold">
+                  Barangay Review Desk
+                </span>
+                <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
+                  isThirdParty
+                    ? 'bg-indigo-500/30 text-indigo-200 border border-indigo-400/40'
+                    : 'bg-emerald-500/20 text-emerald-200 border border-emerald-400/30'
+                }`}>
+                  {isThirdParty ? 'Third-Party Request' : 'Self Request'}
+                </span>
+              </div>
               <h2 className="text-base sm:text-lg font-bold">
                 Review Request #{request.id}
               </h2>
@@ -84,7 +135,7 @@ export function RequestReviewModal({ request, adminUser, onClose, onUpdated, onP
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="p-4 rounded-xl bg-slate-800/80 border border-slate-700 space-y-2">
               <span className="text-[10px] font-bold text-cainta-gold uppercase tracking-wider block">
-                Resident Applicant
+                {isThirdParty ? 'Authorized Representative (Account Owner)' : 'Resident Applicant'}
               </span>
               <div className="flex items-center gap-2">
                 <User size={16} className="text-slate-400" />
@@ -106,40 +157,72 @@ export function RequestReviewModal({ request, adminUser, onClose, onUpdated, onP
               </span>
               <p className="text-sm font-bold text-white">{request.certificate_name}</p>
               <p className="text-xs text-slate-300"><strong>Purpose:</strong> {request.purpose}</p>
-              <div className="flex items-center justify-between text-xs pt-1">
-                <span className="text-slate-400">Method: <strong className="text-white capitalize">{request.delivery_method}</strong></span>
-                <span className="font-bold text-amber-300">₱{Number(request.total_amount).toFixed(2)} ({request.payment_status.toUpperCase()})</span>
+              <div className="flex flex-wrap items-center justify-between gap-1 text-xs pt-1">
+                <span className="text-slate-400">
+                  Method: <strong className="text-white capitalize">{request.delivery_method}</strong>
+                </span>
+                <span className="font-bold text-amber-300">
+                  {request.delivery_method === 'delivery'
+                    ? 'No Brgy Fee · Courier Paid by Resident'
+                    : `₱${Number(request.total_amount ?? 0).toFixed(2)} (${(request.payment_status || 'free').toUpperCase()})`}
+                </span>
               </div>
             </div>
           </div>
 
+          {/* Third-Party Beneficiary Card */}
+          {isThirdParty && (
+            <div className="p-4 rounded-xl bg-indigo-950/40 border border-indigo-500/40 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] font-bold text-indigo-300 uppercase tracking-wider flex items-center gap-1.5">
+                  <Users size={14} /> Certificate Recipient / Beneficiary
+                </span>
+                <span className="text-[11px] font-semibold text-amber-300">
+                  Relationship: {request.recipient_relationship}
+                </span>
+              </div>
+              <p className="text-sm font-bold text-white">{request.recipient_name}</p>
+              <div className="flex flex-wrap gap-x-6 gap-y-1 text-xs text-slate-300">
+                <span className="flex items-center gap-1.5">
+                  <MapPin size={13} className="text-indigo-300" />
+                  {request.recipient_address}, Brgy. {request.recipient_barangay}
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <Phone size={13} className="text-indigo-300" />
+                  {request.recipient_contact}
+                </span>
+              </div>
+            </div>
+          )}
+
+          {/* Uploaded Documents */}
           <div className="p-4 rounded-xl bg-slate-800/80 border border-slate-700 space-y-3">
             <span className="text-xs font-bold text-white flex items-center gap-2">
               <FileText size={16} className="text-cainta-gold" />
-              <span>Uploaded Identification & Proof:</span>
+              <span>Uploaded Identification &amp; Authorization Proof:</span>
             </span>
 
-            {request.id_document_url ? (
-              <div className="flex items-center gap-4 bg-slate-900/90 p-3 rounded-lg border border-slate-700">
-                <img
-                  src={request.id_document_url}
-                  alt="Valid ID Proof"
-                  className="w-28 h-20 object-cover rounded-lg border border-slate-600 cursor-pointer hover:scale-105 transition-transform"
-                  onClick={() => window.open(request.id_document_url, '_blank')}
-                  title="Click to view full image"
+            {request.id_document_url || request.recipient_id_url || request.authorization_letter_url ? (
+              <div className="space-y-2.5">
+                <ProofItem
+                  title={isThirdParty ? 'Representative Valid Government ID' : 'Applicant Government Valid ID'}
+                  subtitle={`Uploaded by ${request.resident_name}`}
+                  url={request.id_document_url}
                 />
-                <div className="text-xs space-y-1">
-                  <p className="font-semibold text-emerald-400">Government Valid ID Attached</p>
-                  <p className="text-[11px] text-slate-400">Verified applicant name matches registered Cainta database record.</p>
-                  <a
-                    href={request.id_document_url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="text-[11px] text-cainta-gold hover:underline inline-flex items-center gap-1"
-                  >
-                    <Eye size={12} /> Inspect Document
-                  </a>
-                </div>
+                {isThirdParty && (
+                  <>
+                    <ProofItem
+                      title={`Recipient Valid Government ID (${request.recipient_name})`}
+                      subtitle="Verify beneficiary identity & Cainta residency"
+                      url={request.recipient_id_url}
+                    />
+                    <ProofItem
+                      title="Signed Authorization Letter"
+                      subtitle={`Authorizing ${request.resident_name} (${request.recipient_relationship}) to transact`}
+                      url={request.authorization_letter_url}
+                    />
+                  </>
+                )}
               </div>
             ) : (
               <div className="p-3 rounded-lg bg-slate-900 text-xs text-slate-400 italic">
@@ -210,7 +293,7 @@ export function RequestReviewModal({ request, adminUser, onClose, onUpdated, onP
               ) : (
                 <CheckCircle2 size={15} />
               )}
-              <span>Approve & Issue Certificate</span>
+              <span>Approve &amp; Issue Certificate</span>
             </button>
           </div>
         </div>

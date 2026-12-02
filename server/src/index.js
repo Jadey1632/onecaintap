@@ -412,6 +412,19 @@ app.post('/api/requests', apiLimiter, requireAuth, async (req, res) => {
     const user_id = Number(req.body.user_id);
     const certificate_id = sanitizeStr(req.body.certificate_id ?? '', 80);
     const purpose = sanitizeStr(req.body.purpose ?? '', 300);
+    const request_for = req.body.request_for === 'other' ? 'other' : 'self';
+
+    // Third-party recipient fields
+    const recipient_name = sanitizeStr(req.body.recipient_name ?? '', 120);
+    const recipient_relationship = sanitizeStr(req.body.recipient_relationship ?? '', 60);
+    const recipient_address = sanitizeStr(req.body.recipient_address ?? '', 200);
+    const recipient_barangay = VALID_BARANGAYS.has(req.body.recipient_barangay)
+      ? req.body.recipient_barangay
+      : 'San Roque';
+    const recipient_contact = sanitizeStr(req.body.recipient_contact ?? '', 20);
+    const recipient_id_url = sanitizeStr(req.body.recipient_id_url ?? '', 500);
+    const authorization_letter_url = sanitizeStr(req.body.authorization_letter_url ?? '', 500);
+
     const delivery_method = VALID_DELIVERY.has(req.body.delivery_method) ? req.body.delivery_method : 'pickup';
     const pickup_date = sanitizeStr(req.body.pickup_date ?? '', 20);
     const pickup_time = sanitizeStr(req.body.pickup_time ?? '', 50);
@@ -425,17 +438,69 @@ app.post('/api/requests', apiLimiter, requireAuth, async (req, res) => {
     if (user_id !== req.userId) {
       return res.status(403).json({ success: false, message: 'Forbidden.' });
     }
+    if (!id_document_url) {
+      return res.status(400).json({ success: false, message: 'Please upload a valid government ID.' });
+    }
+
+    // Validate required third-party details and proof
+    if (request_for === 'other') {
+      if (!recipient_name || !recipient_relationship || !recipient_address || !recipient_contact) {
+        return res.status(400).json({
+          success: false,
+          message: 'Recipient full name, relationship, address, and contact number are required when applying for someone else.',
+        });
+      }
+      if (!isValidPhone(recipient_contact)) {
+        return res.status(400).json({
+          success: false,
+          message: 'Please enter a valid contact number for the recipient.',
+        });
+      }
+      if (!recipient_id_url || !authorization_letter_url) {
+        return res.status(400).json({
+          success: false,
+          message: "Both the recipient's Valid ID and a signed Authorization Letter are required for third-party requests.",
+        });
+      }
+    }
+
     if (delivery_method === 'delivery') {
-      if (!delivery_address) return res.status(400).json({ success: false, message: 'Delivery address is required.' });
+      if (!delivery_address) {
+        return res.status(400).json({ success: false, message: 'Delivery address is required.' });
+      }
       if (!delivery_contact || !isValidPhone(delivery_contact)) {
         return res.status(400).json({ success: false, message: 'Valid contact number is required for delivery.' });
       }
+    }
+
+    // 1:1 Duplicate Request Block (same certificate + same purpose + same subject while active)
+    const duplicate = await db.findDuplicateActiveRequest({
+      user_id,
+      certificate_id,
+      purpose,
+      request_for,
+      recipient_name,
+    });
+
+    if (duplicate) {
+      return res.status(409).json({
+        success: false,
+        message: `Duplicate request blocked: You already have an active ${duplicate.certificate_name} request (${duplicate.id} · ${duplicate.status.toUpperCase()}) for "${duplicate.purpose}". You may only submit another request for this certificate if it is for a different purpose.`,
+      });
     }
 
     const newRequest = await db.createRequest({
       user_id,
       certificate_id,
       purpose,
+      request_for,
+      recipient_name,
+      recipient_relationship,
+      recipient_address,
+      recipient_barangay,
+      recipient_contact,
+      recipient_id_url,
+      authorization_letter_url,
       delivery_method,
       pickup_date: delivery_method === 'pickup' ? pickup_date : null,
       pickup_time: delivery_method === 'pickup' ? pickup_time : null,
@@ -443,13 +508,13 @@ app.post('/api/requests', apiLimiter, requireAuth, async (req, res) => {
       delivery_contact: delivery_method === 'delivery' ? delivery_contact : null,
       delivery_fee: 0,
       total_amount: 0,
-      id_document_url: id_document_url || null,
+      id_document_url,
     });
 
     await db.createAuditLog({
       user_id,
       action: 'NEW_REQUEST',
-      details: `New request for ${newRequest.certificate_name} (${newRequest.id})`,
+      details: `New request for ${newRequest.certificate_name} (${newRequest.id})${request_for === 'other' ? ` on behalf of ${recipient_name}` : ''}`,
       ip_address: req.ip,
     });
 
@@ -601,8 +666,8 @@ app.get('/api/verify-certificate/:hash', apiLimiter, async (req, res) => {
       certificate: {
         certificate_number: found.certificate_number,
         certificate_name: found.certificate_name,
-        issued_to: found.resident_name,
-        barangay: found.resident_barangay,
+        issued_to: found.subject_name || found.resident_name,
+        barangay: found.subject_barangay || found.resident_barangay,
         municipality: 'Cainta, Rizal',
         issue_date: found.approved_at || found.created_at,
         status: 'OFFICIALLY VERIFIED & VALID',

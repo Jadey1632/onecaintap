@@ -57,6 +57,11 @@ export function CertificateViewer({ request, onClose }) {
 
   if (!request) return null;
 
+  const isThirdParty = request.request_for === 'other' && Boolean(request.recipient_name);
+  const subjectName = isThirdParty ? request.recipient_name : request.resident_name;
+  const subjectAddress = isThirdParty ? (request.recipient_address || request.resident_address) : request.resident_address;
+  const subjectBarangay = isThirdParty ? (request.recipient_barangay || request.resident_barangay) : request.resident_barangay;
+
   const dateIssued = request.approved_at 
     ? new Date(request.approved_at).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })
     : new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
@@ -125,7 +130,7 @@ export function CertificateViewer({ request, onClose }) {
                     MUNICIPALITY OF CAINTA
                   </p>
                   <p className="text-xs font-bold font-sans text-amber-700 uppercase">
-                    BARANGAY {request.resident_barangay?.toUpperCase() || 'SAN ROQUE'}
+                    BARANGAY {subjectBarangay?.toUpperCase() || 'SAN ROQUE'}
                   </p>
                   <p className="text-[10px] italic font-sans text-slate-500 mt-0.5">
                     Tanggapan ng Punong Barangay (Office of the Barangay Captain)
@@ -154,7 +159,7 @@ export function CertificateViewer({ request, onClose }) {
               </p>
 
               <p className="indent-8">
-                This is to certify that <span className="font-bold underline text-slate-950">{request.resident_name?.toUpperCase() || 'RESIDENT NAME'}</span>, of legal age, Filipino citizen, is a bonafide resident of <span className="font-semibold">{request.resident_address || 'Cainta, Rizal'}</span>, Barangay {request.resident_barangay || 'San Roque'}, Municipality of Cainta, Province of Rizal.
+                This is to certify that <span className="font-bold underline text-slate-950">{subjectName?.toUpperCase() || 'RESIDENT NAME'}</span>, of legal age, Filipino citizen, is a bonafide resident of <span className="font-semibold">{subjectAddress || 'Cainta, Rizal'}</span>, Barangay {subjectBarangay || 'San Roque'}, Municipality of Cainta, Province of Rizal.
               </p>
 
               <p className="indent-8">
@@ -170,8 +175,14 @@ export function CertificateViewer({ request, onClose }) {
               </div>
 
               <p className="indent-8">
-                Issued this <span className="font-semibold underline">{dateIssued}</span> at Barangay {request.resident_barangay || 'San Roque'}, Cainta, Rizal, Philippines.
+                Issued this <span className="font-semibold underline">{dateIssued}</span> at Barangay {subjectBarangay || 'San Roque'}, Cainta, Rizal, Philippines.
               </p>
+
+              {isThirdParty && (
+                <p className="text-[11px] font-sans text-slate-600 italic pt-1">
+                  Note: Requested and claimed via authorized representative <strong className="text-slate-800">{request.resident_name}</strong> ({request.recipient_relationship || 'Representative'}).
+                </p>
+              )}
             </div>
 
             <div className="mt-10 pt-6 border-t border-slate-300 relative z-10 flex items-end justify-between">
@@ -199,7 +210,7 @@ export function CertificateViewer({ request, onClose }) {
                   <div className="w-full border-b-2 border-slate-900 mt-1"></div>
                 </div>
                 <p className="font-sans font-black text-xs text-slate-900 uppercase mt-1">
-                 NIETO
+                  NIETO
                 </p>
                 <p className="font-sans text-[10px] font-semibold text-slate-600 uppercase">
                   Punong Barangay / Municipal Officer

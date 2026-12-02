@@ -7,17 +7,13 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 // ── Seed data ─────────────────────────────────────────────────────────────────
-// Passwords are intentionally weak demo values — in production these must be
-// bcrypt hashes. The plaintext values are only kept here so the local JSON
-// fallback store works without a hashing library dependency.
-// IMPORTANT: change these before any real deployment.
 const initialData = {
   users: [
     {
       id: 1,
       name: 'Hon. Maria Elena Nieto',
       email: 'admin@cainta.gov.ph',
-      password: 'Admin@2026!',          // demo only — hash in production
+      password: 'Admin@2026!',
       contact_number: '+63 917 888 1234',
       address: 'Cainta Municipal Hall, Cainta, Rizal',
       barangay: 'San Roque',
@@ -28,7 +24,7 @@ const initialData = {
       id: 2,
       name: 'Barangay Staff Officer',
       email: 'staff@cainta.gov.ph',
-      password: 'Staff@2026!',          // demo only
+      password: 'Staff@2026!',
       contact_number: '+63 918 555 4321',
       address: 'Barangay Hall, San Andres, Cainta, Rizal',
       barangay: 'San Andres',
@@ -39,7 +35,7 @@ const initialData = {
       id: 3,
       name: 'Juan dela Cruz',
       email: 'juan.delacruz@gmail.com',
-      password: 'Resident@2026!',       // demo only
+      password: 'Resident@2026!',
       contact_number: '+63 920 456 6881',
       address: '10th St. Batumbakal, Cainta, Rizal',
       barangay: 'San Roque',
@@ -50,7 +46,7 @@ const initialData = {
       id: 4,
       name: 'Maria Santos',
       email: 'maria.santos@gmail.com',
-      password: 'Resident@2026!',       // demo only
+      password: 'Resident@2026!',
       contact_number: '+63 928 111 2233',
       address: 'Block 5 Lot 12 Karangalan Village, Cainta, Rizal',
       barangay: 'Santo Domingo',
@@ -136,6 +132,7 @@ const initialData = {
       user_id: 3,
       certificate_id: 'barangay_clearance',
       purpose: 'Local Employment Application',
+      custom_fields: null,
       delivery_method: 'pickup',
       pickup_date: '2026-10-06',
       pickup_time: '09:00 AM - 11:00 AM',
@@ -162,6 +159,7 @@ const initialData = {
       user_id: 3,
       certificate_id: 'certificate_of_residency',
       purpose: 'Bank Account Opening',
+      custom_fields: null,
       delivery_method: 'pickup',
       pickup_date: '2026-10-08',
       pickup_time: '01:00 PM - 03:00 PM',
@@ -254,7 +252,6 @@ export async function initDatabase() {
   const database = process.env.DB_NAME || 'onecaintap_db';
 
   try {
-    // Test connection before creating the pool
     const connection = await mysql.createConnection({ host, port, user, password });
     await connection.query(
       `CREATE DATABASE IF NOT EXISTS \`${database}\` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`
@@ -266,7 +263,6 @@ export async function initDatabase() {
       waitForConnections: true,
       connectionLimit: 10,
       queueLimit: 0,
-      // Prevent long-running queries from hanging the process
       connectTimeout: 10000,
     });
 
@@ -287,7 +283,7 @@ async function ensureMySQLTables(database) {
 
   try {
     const [tables] = await mysqlPool.query("SHOW TABLES LIKE 'users'");
-    if (tables.length > 0) return; // already seeded
+    if (tables.length > 0) return;
 
     console.log('🌱 Seeding MySQL schema…');
     const sql = fs.readFileSync(sqlPath, 'utf8');
@@ -316,6 +312,50 @@ function safeInt(val) {
   return Number.isInteger(n) && n > 0 ? n : null;
 }
 
+function normalizeText(val) {
+  return String(val ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+function parseCustomFields(raw) {
+  if (!raw) return {};
+  if (typeof raw === 'object') return raw;
+  try {
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function enrichRequestRow(r) {
+  const cf = parseCustomFields(r.custom_fields);
+  const requestFor = cf.request_for === 'other' ? 'other' : 'self';
+  const isOther = requestFor === 'other';
+
+  const recipientName = isOther ? (cf.recipient_name || null) : null;
+  const recipientRelationship = isOther ? (cf.recipient_relationship || null) : null;
+  const recipientAddress = isOther ? (cf.recipient_address || null) : null;
+  const recipientBarangay = isOther ? (cf.recipient_barangay || r.resident_barangay || 'San Roque') : null;
+  const recipientContact = isOther ? (cf.recipient_contact || null) : null;
+  const recipientIdUrl = isOther ? (cf.recipient_id_url || null) : null;
+  const authorizationLetterUrl = isOther ? (cf.authorization_letter_url || r.proof_of_residency_url || null) : null;
+
+  return {
+    ...r,
+    request_for: requestFor,
+    recipient_name: recipientName,
+    recipient_relationship: recipientRelationship,
+    recipient_address: recipientAddress,
+    recipient_barangay: recipientBarangay,
+    recipient_contact: recipientContact,
+    recipient_id_url: recipientIdUrl,
+    authorization_letter_url: authorizationLetterUrl,
+    subject_name: isOther && recipientName ? recipientName : r.resident_name,
+    subject_address: isOther && recipientAddress ? recipientAddress : r.resident_address,
+    subject_barangay: isOther && recipientBarangay ? recipientBarangay : r.resident_barangay,
+  };
+}
+
 // ── DB interface ───────────────────────────────────────────────────────────────
 export const db = {
   isMySQL() { return useMySQL; },
@@ -326,7 +366,6 @@ export const db = {
     if (!safe) return null;
 
     if (useMySQL && mysqlPool) {
-      // Parameterised query — no injection risk
       const [rows] = await mysqlPool.query('SELECT * FROM users WHERE email = ?', [safe]);
       return rows[0] ?? null;
     }
@@ -404,7 +443,6 @@ export const db = {
       return rows;
     }
     store = loadLocalStore();
-    // Never return passwords
     return store.users.map(({ password: _pw, ...u }) => u);
   },
 
@@ -450,23 +488,23 @@ export const db = {
         ORDER BY r.created_at DESC
       `;
       const [rows] = await mysqlPool.query(query, params);
-      return rows;
+      return rows.map(enrichRequestRow);
     }
 
     store = loadLocalStore();
     let list = (store.requests ?? []).map(r => {
       const u = store.users.find(usr => usr.id === r.user_id) ?? {};
       const c = store.certificates_catalog.find(cat => cat.id === r.certificate_id) ?? {};
-      return {
+      return enrichRequestRow({
         ...r,
-        resident_name:    u.name    ?? 'Unknown Resident',
-        resident_email:   u.email   ?? '',
-        resident_contact: u.contact_number ?? '',
-        resident_address: u.address ?? '',
+        resident_name:     u.name     ?? 'Unknown Resident',
+        resident_email:    u.email    ?? '',
+        resident_contact:  u.contact_number ?? '',
+        resident_address:  u.address  ?? '',
         resident_barangay: u.barangay ?? 'San Roque',
-        certificate_name: c.name ?? r.certificate_id,
-        cert_fee:         c.fee  ?? 0,
-      };
+        certificate_name:  c.name     ?? r.certificate_id,
+        cert_fee:          c.fee      ?? 0,
+      });
     });
 
     if (filters.user_id) list = list.filter(r => r.user_id === safeInt(filters.user_id));
@@ -482,37 +520,71 @@ export const db = {
     return list.find(r => r.id === safeId) ?? null;
   },
 
+  async findDuplicateActiveRequest({ user_id, certificate_id, purpose, request_for = 'self', recipient_name = '' }) {
+    const userRequests = await this.getAllRequests({ user_id });
+    const normPurpose = normalizeText(purpose);
+    const isOther = request_for === 'other';
+    const normRecipient = normalizeText(recipient_name);
+
+    return userRequests.find(r => {
+      if (r.status === 'rejected') return false;
+      if (r.certificate_id !== certificate_id) return false;
+      if (normalizeText(r.purpose) !== normPurpose) return false;
+
+      const existingIsOther = r.request_for === 'other';
+      if (isOther !== existingIsOther) return false;
+      if (isOther && normalizeText(r.recipient_name) !== normRecipient) return false;
+
+      return true;
+    }) ?? null;
+  },
+
   async createRequest(data) {
-    const newId   = `REQ-2026-${String(Math.floor(1000 + Math.random() * 9000))}`;
-    const catalog = await this.getCertificatesCatalog();
-    const cert    = catalog.find(c => c.id === data.certificate_id);
+    const newId = `REQ-2026-${String(Math.floor(1000 + Math.random() * 9000))}`;
+    const isOther = data.request_for === 'other';
+
+    const thirdPartyPayload = isOther
+      ? {
+          request_for: 'other',
+          recipient_name: safeStr(data.recipient_name, 120),
+          recipient_relationship: safeStr(data.recipient_relationship, 60),
+          recipient_address: safeStr(data.recipient_address, 200),
+          recipient_barangay: safeStr(data.recipient_barangay, 50) ?? 'San Roque',
+          recipient_contact: safeStr(data.recipient_contact, 20),
+          recipient_id_url: safeStr(data.recipient_id_url, 500),
+          authorization_letter_url: safeStr(data.authorization_letter_url, 500),
+        }
+      : { request_for: 'self' };
+
+    const serializedCustomFields = JSON.stringify(thirdPartyPayload);
+    const authLetterUrl = isOther ? (safeStr(data.authorization_letter_url, 500) ?? null) : null;
 
     const newReq = {
-      id:                  newId,
-      user_id:             safeInt(data.user_id),
-      certificate_id:      safeStr(data.certificate_id, 80),
-      purpose:             safeStr(data.purpose, 300),
-      custom_fields:       data.custom_fields ? JSON.stringify(data.custom_fields) : null,
-      delivery_method:     safeStr(data.delivery_method, 20) ?? 'pickup',
-      pickup_date:         safeStr(data.pickup_date, 20)     ?? null,
-      pickup_time:         safeStr(data.pickup_time, 50)     ?? null,
-      delivery_address:    safeStr(data.delivery_address, 200) ?? null,
-      delivery_contact:    safeStr(data.delivery_contact, 20)  ?? null,
-      delivery_fee:        0,
-      total_amount:        0,
-      payment_method:      'none',
-      payment_status:      'free',
-      payment_ref:         null,
-      id_document_url:     safeStr(data.id_document_url, 500) ?? null,
-      proof_of_residency_url: null,
-      status:              'pending',
-      admin_remarks:       null,
-      approved_by:         null,
-      approved_at:         null,
-      certificate_number:  null,
-      qr_code_hash:        null,
-      created_at:          new Date().toISOString(),
-      updated_at:          new Date().toISOString(),
+      id:                     newId,
+      user_id:                safeInt(data.user_id),
+      certificate_id:         safeStr(data.certificate_id, 80),
+      purpose:                safeStr(data.purpose, 300),
+      custom_fields:          serializedCustomFields,
+      delivery_method:        safeStr(data.delivery_method, 20) ?? 'pickup',
+      pickup_date:            safeStr(data.pickup_date, 20)     ?? null,
+      pickup_time:            safeStr(data.pickup_time, 50)     ?? null,
+      delivery_address:       safeStr(data.delivery_address, 200) ?? null,
+      delivery_contact:       safeStr(data.delivery_contact, 20)  ?? null,
+      delivery_fee:           0,
+      total_amount:           0,
+      payment_method:         'none',
+      payment_status:         'free',
+      payment_ref:            null,
+      id_document_url:        safeStr(data.id_document_url, 500) ?? null,
+      proof_of_residency_url: authLetterUrl,
+      status:                 'pending',
+      admin_remarks:          null,
+      approved_by:            null,
+      approved_at:            null,
+      certificate_number:     null,
+      qr_code_hash:           null,
+      created_at:             new Date().toISOString(),
+      updated_at:             new Date().toISOString(),
     };
 
     if (useMySQL && mysqlPool) {
@@ -529,7 +601,7 @@ export const db = {
           newReq.delivery_method, newReq.pickup_date, newReq.pickup_time,
           newReq.delivery_address, newReq.delivery_contact,
           0, 0, 'none', 'free', null,
-          newReq.id_document_url, null, 'pending',
+          newReq.id_document_url, newReq.proof_of_residency_url, 'pending',
         ]
       );
     } else {
@@ -538,10 +610,14 @@ export const db = {
       saveLocalStore(store);
     }
 
+    const forLabel = isOther && thirdPartyPayload.recipient_name
+      ? ` on behalf of ${thirdPartyPayload.recipient_name}`
+      : '';
+
     await this.createNotification({
       user_id: newReq.user_id,
       title:   'Request Submitted 📋',
-      message: `Your request (${newReq.id}) has been submitted and is queued for barangay verification.`,
+      message: `Your request (${newReq.id})${forLabel} has been submitted and is queued for barangay verification.`,
       type:    'info',
     });
 

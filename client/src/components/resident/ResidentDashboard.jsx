@@ -396,7 +396,7 @@ export function ResidentDashboard({ user, onLogout, onSwitchToAdmin }) {
               Mabuhay, {user.name?.split(' ')[0] ?? 'Resident'}! 🏛️
             </h1>
             <p className="text-xs text-slate-200 mt-1 leading-relaxed">
-              Request official Barangay certificates from home — all services are free.
+              Apply for Barangay certificates online — skip the long queue and claim at the Barangay Hall or download your E-Certificate.
             </p>
 
             <div className="mt-4 flex items-center gap-2">
@@ -534,7 +534,14 @@ export function ResidentDashboard({ user, onLogout, onSwitchToAdmin }) {
                   </div>
 
                   <div>
-                    <h4 className="text-xs font-bold text-white">{req.certificate_name}</h4>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h4 className="text-xs font-bold text-white">{req.certificate_name}</h4>
+                      {req.request_for === 'other' && req.recipient_name && (
+                        <span className="px-2 py-0.5 rounded bg-indigo-500/20 border border-indigo-400/30 text-indigo-200 text-[10px] font-semibold">
+                          For: {req.recipient_name}
+                        </span>
+                      )}
+                    </div>
                     <p className="text-[11px] text-slate-300 mt-0.5">
                       <strong>Purpose:</strong> {req.purpose}
                     </p>
@@ -580,6 +587,7 @@ export function ResidentDashboard({ user, onLogout, onSwitchToAdmin }) {
         <CertificateRequestWizard
           user={user}
           catalog={catalog}
+          existingRequests={requests}
           onClose={() => setShowWizard(false)}
           onSuccess={handleRequestSuccess}
         />
