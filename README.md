@@ -153,8 +153,6 @@ Keep **MySQL** and the **ONEcainTAP Server (port `5000`)** running on your PC, t
 
 ### When using fresh `server/src/db.js` local fallback seed
 - **Admin:** `admin@cainta.gov.ph` / `Admin@2026!`
-- **Staff:** `staff@cainta.gov.ph` / `Staff@2026!`
-- **Resident:** `juan.delacruz@gmail.com` / `Resident@2026!`
 
 ---
 
