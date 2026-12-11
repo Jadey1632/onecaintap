@@ -50,10 +50,12 @@ app.use(cors({
   origin(origin, callback) {
     if (!origin) return callback(null, true);
     if (allowedOrigins.includes(origin)) return callback(null, true);
-    if (/^https:\/\/[a-z0-9-]+\.(ngrok(-free)?\.(app|dev|io)|trycloudflare\.com)$/i.test(origin)) {
+    if (/^https:\/\/[a-z0-9-]+\.ngrok(-free)?\.(app|dev|io)$/i.test(origin)) {
       return callback(null, true);
     }
-    return callback(new Error('CORS: origin not allowed'));
+    if (/^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/i.test(origin)) {
+      return callback(null, true);
+    }
   },
   credentials: true,
 }));
